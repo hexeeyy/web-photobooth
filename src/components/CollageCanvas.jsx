@@ -32,6 +32,8 @@ const CollageCanvas = forwardRef(function CollageCanvas(
     onUpdateSticker,
     onDeleteSticker,
     isPlayingLiveClips = false,
+    previewMode = false,
+    previewSize,
   },
   ref
 ) {
@@ -390,20 +392,26 @@ const CollageCanvas = forwardRef(function CollageCanvas(
       onPointerUp={handlePointerUp}
       onTouchMove={handleContainerPointerMove}
       onTouchEnd={handlePointerUp}
-      className="collage-preview relative select-none shadow-2xl transition-all duration-300 mx-auto overflow-hidden"
+      className={`collage-preview relative select-none shadow-2xl transition-all duration-300 mx-auto overflow-hidden${previewMode ? ' camera-layout-canvas' : ''}`}
       style={{
         aspectRatio: layout.aspectRatio,
         backgroundColor: frameSettings.customColor || '#ffffff',
         backgroundImage: frameSettings.gradient || 'none',
         padding: customFrame ? '0' : `${frameSettings.padding || 16}px`,
         maxWidth: '100%',
-        width: customFrame ? '280px' : (layout.id === 'strip-4' || layout.id === 'strip-3' ? '280px' : '380px'),
+        width: previewMode ? previewSize?.width ?? '100%' : customFrame ? '280px' : (layout.id === 'strip-4' || layout.id === 'strip-3' ? '280px' : '380px'),
+        ...(previewMode ? {
+          height: previewSize?.height ?? '100%',
+          maxHeight: '100%',
+          maxWidth: '100%',
+          flex: '0 0 auto',
+        } : {}),
       }}
     >
       {customFrame && (
         <>
           {getCustomFrameSlots(customFrame, photoCount).map((slot, index) => {
-            const photo = photos.length > 0 ? photos[index % photos.length] : null;
+            const photo = photos[index] || null;
             const activeFilter = getFilterById(selectedFilterId || photo?.filterId || 'normal');
             return (
               <div
@@ -485,7 +493,7 @@ const CollageCanvas = forwardRef(function CollageCanvas(
         >
           {Array.from({ length: photoCount }).map((_, index) => {
             const isRightCol = isDouble && index % columns === 1;
-            const photoIndex = index % (photos.length || 1);
+            const photoIndex = index;
             const photo = photos[photoIndex];
             const activeFilter = getFilterById(selectedFilterId || photo?.filterId || 'normal');
             const videoSrc = isRightCol ? (photo?.videoUrlCopy || photo?.videoUrl) : photo?.videoUrl;

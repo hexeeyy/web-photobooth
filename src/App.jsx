@@ -387,6 +387,8 @@ export default function App() {
             targetCount={photoCount}
             photoCount={photoCount}
             onPhotoCountChange={setPhotoCount}
+            layoutId={layoutId}
+            onLayoutChange={setLayoutId}
             selectedFilterId={selectedFilterId}
             onFilterChange={setSelectedFilterId}
             onCaptureComplete={handleCaptureComplete}

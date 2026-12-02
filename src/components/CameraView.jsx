@@ -3,6 +3,8 @@ import { Camera, SwitchCamera, Video, Sparkles, CheckCircle2, RotateCcw, Play, S
 import { playCountdownBeep, playShutterSound, initAudio } from '../services/audio';
 import { FILTERS, getFilterById } from '../constants/filters';
 import { generateDemoShots } from '../services/demoShots';
+import { LAYOUTS } from '../constants/layouts';
+import CollageCanvas from './CollageCanvas';
 
 const VIDEO_CLIP_DURATION_SECONDS = 5;
 
@@ -10,6 +12,8 @@ export default function CameraView({
   targetCount = 4,
   photoCount,
   onPhotoCountChange,
+  layoutId = 'strip-4',
+  onLayoutChange,
   selectedFilterId = 'normal',
   onFilterChange,
   onCaptureComplete,
@@ -42,6 +46,24 @@ export default function CameraView({
   // Each item: { id, dataUrl, videoBlob, videoUrl, filterId }
   const [capturedShots, setCapturedShots] = useState([]);
   const [previewClipUrl, setPreviewClipUrl] = useState(null);
+  const [layoutPreviewSize, setLayoutPreviewSize] = useState(null);
+  const layoutPreviewRef = useRef(null);
+
+  useEffect(() => {
+    const preview = layoutPreviewRef.current;
+    const layout = LAYOUTS.find((item) => item.id === layoutId);
+    if (!preview || !layout) return undefined;
+
+    const updateSize = () => {
+      const ratio = layout.width / layout.height;
+      const height = Math.min(preview.clientHeight, preview.clientWidth / ratio);
+      setLayoutPreviewSize({ width: height * ratio, height });
+    };
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, [layoutId]);
 
   // Initialize Camera
   const startCamera = useCallback(async (facing, deviceId = '') => {
@@ -430,7 +452,7 @@ export default function CameraView({
       </div>
 
       {/* Main Viewfinder */}
-      <div className="camera-viewfinder relative flex-1 min-h-0 flex items-center justify-center overflow-hidden w-full">
+      <div className="camera-viewfinder relative flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(110px,32%)] sm:grid-cols-[minmax(0,1fr)_minmax(220px,30%)] gap-2 sm:gap-4 p-2 sm:p-4 overflow-hidden w-full">
         {zoomRange && zoomRange.min < 1 && zoomRange.max >= 1 && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full bg-black/50 p-1 backdrop-blur-md">
             {[zoomRange.min, 1].map((zoom) => (
@@ -455,26 +477,27 @@ export default function CameraView({
             {cameraControlError}
           </p>
         )}
-        {permissionError ? (
-          <div className="text-center p-6 max-w-sm bg-zinc-900/90 border border-white/10 rounded-2xl shadow-2xl">
-            <p className="text-white/80 font-medium mb-4 text-xs">{permissionError}</p>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={() => startCamera(facingMode, selectedDeviceId)}
-                className="px-4 py-2 bg-rose-600 rounded-xl font-bold text-xs hover:bg-rose-500 active:scale-95 text-white"
-              >
-                Retry Camera
-              </button>
-              <button
-                onClick={handleLoadDemo}
-                className="px-4 py-2 bg-white/15 hover:bg-white/25 rounded-xl font-bold text-xs active:scale-95 text-white flex items-center justify-center gap-1.5"
-              >
-                <Wand2 size={14} />
-                Try Demo Photos & Clips
-              </button>
+        <div className="relative min-w-0 min-h-0 flex items-center justify-center overflow-hidden rounded-xl bg-black/10">
+          {permissionError ? (
+            <div className="text-center p-4 max-w-sm bg-zinc-900/90 border border-white/10 rounded-2xl shadow-2xl">
+              <p className="text-white/80 font-medium mb-4 text-xs">{permissionError}</p>
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => startCamera(facingMode, selectedDeviceId)}
+                  className="px-4 py-2 bg-rose-600 rounded-xl font-bold text-xs hover:bg-rose-500 active:scale-95 text-white"
+                >
+                  Retry Camera
+                </button>
+                <button
+                  onClick={handleLoadDemo}
+                  className="px-4 py-2 bg-white/15 hover:bg-white/25 rounded-xl font-bold text-xs active:scale-95 text-white flex items-center justify-center gap-1.5"
+                >
+                  <Wand2 size={14} />
+                  Try Demo Photos & Clips
+                </button>
+              </div>
             </div>
-          </div>
-        ) : (
+          ) : (
           <div className="relative w-full h-full min-h-0 flex items-center justify-center">
             {/* Live Camera Stream */}
             <video
@@ -482,7 +505,7 @@ export default function CameraView({
               playsInline
               autoPlay
               muted
-              className={`w-full h-full min-h-0 min-w-0 object-cover transition-all duration-200 ${
+              className={`w-full h-full min-h-0 min-w-0 object-contain transition-all duration-200 ${
                 facingMode === 'user' ? 'scale-x-[-1]' : ''
               }`}
               style={{ filter: currentFilter.cssFilter }}
@@ -525,7 +548,36 @@ export default function CameraView({
               Filter: {currentFilter.name}
             </div>
           </div>
-        )}
+          )}
+        </div>
+        <aside className="min-w-0 min-h-0 flex flex-col items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 p-2 backdrop-blur-sm">
+          <label className="w-full max-w-full text-center">
+            <span className="sr-only">Frame layout</span>
+            <select
+              value={layoutId}
+              onChange={(event) => onLayoutChange?.(event.target.value)}
+              className="w-full max-w-full rounded-lg border border-white/20 bg-zinc-900/80 px-2 py-1.5 text-[10px] sm:text-xs text-white"
+              aria-label="Frame layout"
+            >
+              {LAYOUTS.map((layout) => (
+                <option key={layout.id} value={layout.id}>{layout.name}</option>
+              ))}
+            </select>
+          </label>
+          <div ref={layoutPreviewRef} className="camera-layout-preview flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
+            <CollageCanvas
+              layoutId={layoutId}
+              photoCount={photoCount || targetCount}
+              photos={capturedShots}
+              selectedFilterId={selectedFilterId}
+              previewMode
+              previewSize={layoutPreviewSize}
+            />
+          </div>
+          <span className="text-center text-[9px] sm:text-[10px] text-white/70">
+            {capturedShots.length} / {targetCount} photos
+          </span>
+        </aside>
       </div>
 
       {/* Captured Thumbnails Tray */}
